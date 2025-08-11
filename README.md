@@ -1,184 +1,353 @@
-# ML Sentiment Analysis CI/CD Pipeline
+# ML Sentiment Analysis with Database Integration
 
-Этот проект демонстрирует полный жизненный цикл разработки модели машинного обучения с использованием CI/CD pipeline для анализа тональности отзывов Amazon.
+Интеграция ML модели анализа тональности с MS SQL Server и повторное использование CI/CD пайплайнов.
 
-## Описание проекта
+## 🎯 Цель проекта
 
-Проект включает в себя:
-- Модель машинного обучения для анализа тональности текста
-- REST API для предсказаний
-- Полное покрытие тестами
-- Контейнеризация с Docker
-- CI/CD pipeline с GitHub Actions
-- Управление данными с DVC
+Демонстрация навыков интеграции ML сервиса с базой данных, обеспечения безопасности и автоматизации развертывания.
 
-## Структура проекта
+## 🏗️ Архитектура
 
 ```
-├── ml_sentiment_api/          # Flask API приложение
-│   ├── src/                   # Исходный код API
-│   ├── simple_app.py          # Упрощенное API приложение
-│   ├── requirements.txt       # Зависимости для API
-│   ├── sentiment_model.pkl    # Обученная модель
-│   └── tfidf_vectorizer.pkl   # TF-IDF векторизатор
-├── test_model.py              # Тесты для модели
-├── test_api.py                # Тесты для API
-├── preprocess_data.py         # Скрипт предобработки данных
-├── train_model.py             # Скрипт обучения модели
-├── Dockerfile                 # Docker конфигурация
-├── docker-compose.yml         # Docker Compose конфигурация
-├── config.ini                 # Конфигурационный файл
-├── .github/workflows/         # GitHub Actions workflows
-│   ├── ci.yml                 # CI pipeline
-│   └── cd.yml                 # CD pipeline
-└── requirements.txt           # Основные зависимости
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│   Flask API     │    │   MS SQL Server │    │   CI/CD         │
+│                 │    │                 │    │                 │
+│ • Predictions   │◄──►│ • Predictions   │    │ • GitHub Actions│
+│ • Authentication│    │ • Training Data │    │ • Docker Build  │
+│ • Health Checks │    │ • Model Metrics │    │ • Auto Deploy   │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
 ```
 
-## Установка и запуск
+## 🚀 Быстрый старт
 
-### Локальный запуск
+### Предварительные требования
 
-1. Клонируйте репозиторий:
-```bash
-git clone <repository-url>
-cd <repository-name>
-```
-
-2. Установите зависимости:
-```bash
-pip install -r requirements.txt
-```
-
-3. Запустите API:
-```bash
-python ml_sentiment_api/simple_app.py
-```
-
-### Запуск с Docker
-
-1. Соберите Docker образ:
-```bash
-docker build -t ml-sentiment-model .
-```
-
-2. Запустите контейнер:
-```bash
-docker run -p 5000:5000 ml-sentiment-model
-```
+- Docker и Docker Compose
+- Python 3.11+ (для локальной разработки)
+- Git
 
 ### Запуск с Docker Compose
 
 ```bash
+# Клонирование репозитория
+git clone https://github.com/osadcijm84/ml-sentiment-db-integration.git
+cd ml-sentiment-db-integration
+
+# Создание файла окружения
+cp .env.example .env
+
+# Запуск сервисов
 docker-compose up -d
-```
 
-## Использование API
-
-### Проверка здоровья сервиса
-```bash
+# Проверка состояния
 curl http://localhost:5000/api/health
 ```
 
-### Предсказание тональности
+### Локальная разработка
+
+```bash
+# Установка зависимостей
+pip install -r requirements.txt
+
+# Настройка переменных окружения
+export DB_HOST=localhost
+export DB_PORT=1433
+export DB_NAME=SentimentDB
+export DB_USER=sa
+export DB_PASSWORD=StrongPassword123!
+
+# Запуск приложения
+python ml_sentiment_api/app_with_db.py
+```
+
+## 📊 База данных
+
+### Структура таблиц
+
+**SentimentPredictions** - хранение результатов предсказаний
+```sql
+CREATE TABLE SentimentPredictions (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    text NVARCHAR(MAX) NOT NULL,
+    sentiment NVARCHAR(50) NOT NULL,
+    confidence FLOAT NOT NULL,
+    prediction_date DATETIME2 DEFAULT GETDATE(),
+    model_version NVARCHAR(50) DEFAULT '1.0',
+    created_at DATETIME2 DEFAULT GETDATE()
+);
+```
+
+**TrainingData** - данные для обучения и валидации
+```sql
+CREATE TABLE TrainingData (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    text NVARCHAR(MAX) NOT NULL,
+    actual_sentiment NVARCHAR(50) NOT NULL,
+    rating FLOAT,
+    product_category NVARCHAR(100),
+    data_source NVARCHAR(100) DEFAULT 'Amazon Reviews',
+    created_at DATETIME2 DEFAULT GETDATE(),
+    is_training BIT DEFAULT 1,
+    is_validation BIT DEFAULT 0
+);
+```
+
+**ModelMetrics** - метрики производительности модели
+```sql
+CREATE TABLE ModelMetrics (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    model_version NVARCHAR(50) NOT NULL,
+    accuracy FLOAT,
+    precision_score FLOAT,
+    recall_score FLOAT,
+    f1_score FLOAT,
+    training_date DATETIME2 DEFAULT GETDATE(),
+    notes NVARCHAR(MAX)
+);
+```
+
+## 🔐 Аутентификация
+
+### API ключи
+
+Для доступа к защищенным эндпоинтам используйте заголовок:
+```
+X-API-Key: YOUR_API_KEY
+```
+
+### JWT токены
+
+Получение токена:
+```bash
+curl -X POST http://localhost:5000/api/auth/token \
+  -H "Content-Type: application/json" \
+  -d '{"api_key": "YOUR_API_KEY"}'
+```
+
+Использование токена:
+```
+Authorization: Bearer YOUR_JWT_TOKEN
+```
+
+## 📡 API Endpoints
+
+### Публичные эндпоинты
+
+| Метод | Путь | Описание |
+|-------|------|----------|
+| GET | `/api/health` | Проверка состояния сервиса |
+| POST | `/api/predict` | Предсказание тональности |
+| POST | `/api/auth/token` | Получение JWT токена |
+
+### Защищенные эндпоинты (требуют API ключ)
+
+| Метод | Путь | Описание |
+|-------|------|----------|
+| GET | `/api/predictions` | История предсказаний |
+| GET | `/api/stats` | Статистика и метрики |
+| POST | `/api/training-data` | Добавление данных обучения |
+| GET | `/api/training-data` | Получение данных обучения |
+
+### Примеры использования
+
+**Предсказание тональности:**
 ```bash
 curl -X POST http://localhost:5000/api/predict \
   -H "Content-Type: application/json" \
   -d '{"text": "This product is amazing!"}'
 ```
 
-Ответ:
-```json
-{
-  "text": "This product is amazing!",
-  "sentiment": "positive",
-  "confidence": 0.9996784154360977
-}
-```
-
-## Тестирование
-
-Запуск всех тестов:
+**Получение статистики:**
 ```bash
-pytest test_model.py test_api.py -v
+curl http://localhost:5000/api/stats \
+  -H "X-API-Key: YOUR_API_KEY"
 ```
 
-Запуск тестов с покрытием:
+**Добавление данных обучения:**
 ```bash
-pytest test_model.py test_api.py --cov=. --cov-report=term-missing
+curl -X POST http://localhost:5000/api/training-data \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -d '[{
+    "text": "Great product!",
+    "actual_sentiment": "positive",
+    "rating": 5.0,
+    "product_category": "Beauty"
+  }]'
 ```
 
-## CI/CD Pipeline
+## 🔄 CI/CD Pipeline
 
 ### Continuous Integration (CI)
-- Автоматически запускается при push в main/master ветку
-- Выполняет тесты модели и API
-- Собирает и публикует Docker образ в DockerHub
-- Генерирует отчет о покрытии кода
+
+Автоматически запускается при:
+- Push в ветки `main` или `develop`
+- Pull request в ветку `main`
+
+Этапы:
+1. ✅ Запуск тестов с MS SQL Server
+2. ✅ Проверка покрытия кода
+3. ✅ Сборка Docker образа
+4. ✅ Публикация на DockerHub
 
 ### Continuous Deployment (CD)
-- Запускается после успешного завершения CI
-- Выполняет функциональные тесты
-- Развертывает приложение в целевую среду
-- Проводит пост-деплойментные проверки
 
-## Конфигурация
+Автоматически запускается:
+- После успешного CI
+- По требованию (manual trigger)
+- По расписанию (ежедневно в 2:00 UTC)
 
-Основные параметры настраиваются в файле `config.ini`:
+Этапы:
+1. ✅ Развертывание с Docker Compose
+2. ✅ Функциональное тестирование
+3. ✅ Нагрузочное тестирование
+4. ✅ Сбор логов и метрик
 
-- **MODEL**: Гиперпараметры модели логистической регрессии
-- **VECTORIZER**: Параметры TF-IDF векторизатора
-- **DATA**: Параметры обработки данных
-- **API**: Настройки API сервера
-- **DOCKER**: Конфигурация Docker
-- **LOGGING**: Настройки логирования
+## 🧪 Тестирование
 
-## Управление данными с DVC
-
-Проект использует DVC для версионирования данных:
+### Запуск тестов локально
 
 ```bash
-# Добавление данных в DVC
-dvc add processed_reviews.jsonl
+# Unit тесты
+python -m pytest test_model.py -v
 
-# Отправка данных в удаленное хранилище
-dvc push
+# API тесты
+python -m pytest test_api.py -v
 
-# Получение данных из удаленного хранилища
-dvc pull
+# Тесты с покрытием
+python -m pytest --cov=. --cov-report=html
 ```
 
-## Модель машинного обучения
+### Функциональные тесты
 
-### Алгоритм
-Используется логистическая регрессия для бинарной классификации тональности.
+```bash
+# Проверка здоровья сервиса
+curl http://localhost:5000/api/health
 
-### Признаки
-- TF-IDF векторизация текста
-- N-граммы (1-2)
-- Удаление стоп-слов
-- Ограничение по частоте слов
+# Тест предсказания
+curl -X POST http://localhost:5000/api/predict \
+  -H "Content-Type: application/json" \
+  -d '{"text": "Test message"}'
+```
+
+## 🐳 Docker
+
+### Сборка образа
+
+```bash
+docker build -t ml-sentiment-db-integration .
+```
+
+### Запуск контейнера
+
+```bash
+docker run -p 5000:5000 \
+  -e DB_HOST=host.docker.internal \
+  -e DB_PASSWORD=StrongPassword123! \
+  ml-sentiment-db-integration
+```
+
+## 📈 Мониторинг
+
+### Health Checks
+
+Сервис предоставляет детальную информацию о состоянии:
+- Статус загрузки модели
+- Подключение к базе данных
+- Версия приложения
+- Временные метки
+
+### Логирование
+
+Структурированные логи включают:
+- Уровень логирования (INFO, WARNING, ERROR)
+- Временные метки
+- Информацию о клиентах
+- Детали ошибок
 
 ### Метрики
-- Точность (Accuracy): ~93%
-- Покрытие тестами: 74%
 
-## Требования к системе
+Автоматический сбор метрик:
+- Количество предсказаний
+- Распределение тональности
+- Средняя уверенность модели
+- Производительность модели
 
-- Python 3.11+
-- Docker 20.10+
-- Git 2.0+
-- 4GB RAM (рекомендуется)
-- 2GB свободного места на диске
+## 🔧 Конфигурация
 
-## Лицензия
+### Переменные окружения
 
-MIT License
+| Переменная | Описание | По умолчанию |
+|------------|----------|--------------|
+| `DB_HOST` | Хост базы данных | `localhost` |
+| `DB_PORT` | Порт базы данных | `1433` |
+| `DB_NAME` | Имя базы данных | `SentimentDB` |
+| `DB_USER` | Пользователь БД | `sa` |
+| `DB_PASSWORD` | Пароль БД | - |
+| `SECRET_KEY` | Секретный ключ Flask | auto-generated |
+| `API_KEY_1` | Первый API ключ | auto-generated |
+| `API_KEY_2` | Второй API ключ | auto-generated |
 
-## Авторы
+### Файлы конфигурации
 
-- Maxim
+- `.env` - переменные окружения (не в репозитории)
+- `.env.example` - пример конфигурации
+- `config.ini` - гиперпараметры модели
+- `docker-compose.yml` - конфигурация сервисов
 
-## Поддержка
+## 🚀 Развертывание
 
-Для вопросов и предложений создайте issue в репозитории.
+### Staging окружение
+
+```bash
+# Автоматическое развертывание через GitHub Actions
+# или ручной запуск:
+docker-compose -f docker-compose.yml up -d
+```
+
+### Production окружение
+
+```bash
+# Использование production конфигурации
+docker-compose -f docker-compose.prod.yml up -d
+```
+
+## 📚 Документация
+
+- [Отчет по лабораторной работе](ОТЧЕТ_ЛР2.md)
+- [API документация](docs/api.md)
+- [Руководство по развертыванию](docs/deployment.md)
+
+## 🤝 Участие в разработке
+
+1. Fork репозитория
+2. Создайте feature ветку (`git checkout -b feature/amazing-feature`)
+3. Commit изменения (`git commit -m 'Add amazing feature'`)
+4. Push в ветку (`git push origin feature/amazing-feature`)
+5. Создайте Pull Request
+
+## 📄 Лицензия
+
+Этот проект создан в образовательных целях.
+
+## 📞 Контакты
+
+- **Автор:** Maxim
+- **GitHub:** https://github.com/osadcijm84/ml-sentiment-db-integration
+- **Docker Hub:** https://hub.docker.com/r/osadcijm84/ml-sentiment-db-integration
+
+---
+
+## 🏆 Достижения
+
+- ✅ Интеграция с MS SQL Server
+- ✅ Система аутентификации и авторизации
+- ✅ CI/CD пайплайны с автоматическим тестированием
+- ✅ Docker контейнеризация
+- ✅ Функциональное и нагрузочное тестирование
+- ✅ Мониторинг и логирование
+- ✅ Безопасное управление конфигурацией
+
+**Версия:** 2.0  
+**Последнее обновление:** 11 августа 2025
 
